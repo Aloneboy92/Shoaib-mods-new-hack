@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RICH28 V43 - VIP ULTIMATE PRO</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    
+    <style>
+        :root { 
+            --accent-green: #00ff88; 
+            --accent-blue: #00d4ff; 
+            --red: #ff4757;
+            --dark-bg: #010a13;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; font-weight: bold; }
+
+        #video-bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -2; object-fit: cover; background: var(--dark-bg);
+        }
+        
+        .overlay-dark { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: -1; }
+
+        body { background: var(--dark-bg); color: #fff; padding: 10px; overflow-x: hidden; }
+
+        /* VIP GLASSMORPHISM */
+        .card, .live-box, .hist-container, .stat-card, #custom-popup, .report-card {
+            background: rgba(7, 26, 43, 0.95);
+            border: 2px solid var(--accent-green);
+            border-radius: 20px;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.3);
+        }
+
+        #auth-screen, #setup, #report-overlay { 
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.98); 
+            z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; 
+        }
+        #setup, #report-overlay { display: none; }
+
+        .top-bar { 
+            display: flex; justify-content: space-between; align-items: center; 
+            margin-bottom: 15px; background: rgba(0, 255, 136, 0.2); 
+            padding: 15px; border-radius: 15px; border-left: 5px solid var(--accent-green);
+        }
+
+        /* 6 STATS BOXES */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; }
+        .stat-card { padding: 15px 5px; text-align: center; border-bottom: 4px solid var(--accent-green); }
+        .stat-val { font-size: 18px; display: block; color: #fff; text-shadow: 0 0 10px var(--accent-green); }
+        .stat-label { font-size: 10px; color: var(--accent-blue); text-transform: uppercase; margin-top: 5px; }
+
+        .live-box { padding: 40px 10px; text-align: center; margin-bottom: 15px; border: 2px solid var(--accent-blue); }
+        .pred-result { font-size: 60px; font-weight: 900; margin: 15px 0; text-shadow: 0 0 30px currentColor; }
+        .Big { color: var(--accent-green); }
+        .Small { color: var(--accent-blue); }
+
+        .hist-container { overflow: hidden; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); }
+        .hist-header { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; background: #000; padding: 12px; font-size: 11px; color: var(--accent-blue); text-align: center; border-bottom: 2px solid var(--accent-blue); }
+        .hist-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; padding: 15px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; text-align: center; }
+
+        input, select { padding: 18px; width: 100%; background: #000; border: 2px solid var(--accent-blue); color: #fff; border-radius: 12px; margin-bottom: 15px; text-align: center; font-size: 16px; }
+        .act-btn { padding: 20px; background: linear-gradient(135deg, #00ff88, #00d4ff); border: none; font-weight: 900; border-radius: 12px; width: 100%; cursor: pointer; color:#000; text-transform: uppercase; margin-bottom: 10px; }
+
+        /* VIP POPUP ANIMATION */
+        #custom-popup { 
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.5); 
+            width: 90%; max-width: 380px; z-index: 10000; display: none; text-align: center; 
+            padding: 40px 20px; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 4px solid var(--accent-green);
+        }
+        #custom-popup.active { display: block; transform: translate(-50%, -50%) scale(1); }
+
+        #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 9998; }
+    </style>
+</head>
+<body>
+    <video autoplay muted loop playsinline id="video-bg"><source src="video/background.mp4" type="video/mp4"></video>
+    <div class="overlay-dark"></div>
+    <canvas id="confetti-canvas"></canvas>
+
+    <div id="auth-screen">
+        <div class="card" style="width:100%; max-width:380px; padding:30px;">
+            <h1 style="text-align:center; color:var(--accent-green); margin-bottom:20px;">VIP ACCESS</h1>
+            <input type="text" id="license-key" placeholder="ENTER LICENSE KEY">
+            <button class="act-btn" onclick="verifyKey()">INITIALIZE SYSTEM</button>
+        </div>
+    </div>
+
+    <div id="setup">
+        <div class="card" style="width:100%; max-width:380px; padding:30px;">
+            <h2 style="text-align:center; color:var(--accent-blue); margin-bottom:20px;">SYSTEM CONFIG</h2>
+            <input type="number" id="start-bal" placeholder="CURRENT WALLET">
+            <input type="number" id="target-bal" placeholder="TARGET PROFIT">
+            <input type="number" id="stop-loss" placeholder="STOP LOSS LIMIT">
+            <select id="game-mode"><option value="1M">WinGo 1-Minute</option><option value="30S">WinGo 30-Second</option></select>
+            <select id="risk-mode"><option value="0.01">SAFE MODE (1%)</option><option value="0.03">MID MODE (3%)</option><option value="0.05">AGGRESSIVE (5%)</option></select>
+            <button class="act-btn" onclick="startBot()">ACTIVATE AI</button>
+        </div>
+    </div>
+
+    <div id="app" style="display:none;">
+        <div class="top-bar">
+            <div style="color:var(--accent-green);">SHOAIB MODZ PRO</div>
+            <div id="main-timer" style="font-size:26px;">00:00</div>
+            <div id="mode-label" style="border:2px solid #fff; padding:2px 10px; border-radius:5px;">1M</div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card"><span class="stat-val" id="bal-display">0</span><span class="stat-label">WALLET</span></div>
+            <div class="stat-card"><span class="stat-val" id="profit-display">0</span><span class="stat-label">PROFIT</span></div>
+            <div class="stat-card" style="border-bottom-color:var(--accent-blue);"><span class="stat-val" id="mult-display">1x</span><span class="stat-label">STAGE</span></div>
+            <div class="stat-card"><span class="stat-val" id="bets-display">0</span><span class="stat-label">BETS</span></div>
+            <div class="stat-card"><span class="stat-val" id="wins-display">0</span><span class="stat-label">WINS</span></div>
+            <div class="stat-card" style="border-bottom-color:var(--red);"><span class="stat-val" id="safety-display">0</span><span class="stat-label">SAFETY</span></div>
+        </div>
+
+        <div class="live-box">
+            <div id="next-issue" style="color:var(--accent-blue); font-size:14px; margin-bottom:10px;">SCANNING DATA...</div>
+            <div id="pred-text" class="pred-result">WAIT</div>
+            <div style="font-size:22px;">INVEST: <span style="color:var(--accent-green);">Rs </span><span id="next-bet">0</span></div>
+        </div>
+
+        <div class="hist-container">
+            <div class="hist-header"><span>PERIOD</span><span>BET</span><span>PICK</span><span>RES</span><span>PROFIT</span></div>
+            <div id="history-rows"></div>
+        </div>
+
+        <button class="act-btn" style="margin-top:20px; background:var(--red); color:#fff;" onclick="showReport()">STOP & REPORT</button>
+    </div>
+
+    <div id="report-overlay">
+        <div class="card" style="width:100%; max-width:380px; padding:30px;">
+            <h2 style="text-align:center; color:var(--accent-green); margin-bottom:20px;">SESSION SUMMARY</h2>
+            <div id="report-content" style="background:#000; padding:20px; border-radius:15px; font-size:14px; line-height:1.6; border:1px solid var(--accent-blue); margin-bottom:20px;"></div>
+            
+            <button class="act-btn" onclick="copyReport()">1. COPY REPORT</button>
+            <button class="act-btn" style="background:var(--accent-blue);" onclick="location.reload()">2. EXIT SYSTEM</button>
+            <button class="act-btn" style="background:#555; color:#fff;" onclick="closeReport()">3. CANCEL (BACK)</button>
+        </div>
+    </div>
+
+    <div id="custom-popup">
+        <h1 id="pop-title" style="font-size:35px; margin-bottom:10px;"></h1>
+        <div id="pop-icon" style="font-size:80px; margin:20px 0;"></div>
+        <div id="pop-details" style="font-size:14px; padding:15px; background:rgba(0,0,0,0.5); border-radius:10px;"></div>
+        <button class="act-btn" style="margin-top:20px;" onclick="closePopup()">CONTINUE</button>
+    </div>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyC61Aph2w2HhU4fCbgYMgJ65nd5ShmASIc", databaseURL: "https://earn-9d09f-default-rtdb.firebaseio.com", projectId: "earn-9d09f", appId: "1:947592293468:web:a4d174cd1df54237be4a99" };
+        firebase.initializeApp(firebaseConfig); const db = firebase.database();
+
+        let state = { active: false, balance: 0, startBalance: 0, target: 0, safety: 0, risk: 0.01, mode: "1M", bets: 0, wins: 0, data: { mult: 1, lastP: "", pending: null, logs: [] } };
+
+        function speak(text) {
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.rate = 1.0; msg.pitch = 1.0;
+            window.speechSynthesis.speak(msg);
+        }
+
+        function getDeviceId() { return btoa(navigator.userAgent + screen.width); }
+
+        async function verifyKey() {
+            const key = document.getElementById('license-key').value.trim();
+            const devId = getDeviceId();
+            db.ref('keys/' + key).once('value').then(s => {
+                if(s.exists()){
+                    const d = s.val();
+                    if(d.deviceId && d.deviceId !== "" && d.deviceId !== devId) { alert("LOCKED TO ANOTHER DEVICE!"); return; }
+                    if(!d.deviceId) db.ref('keys/' + key).update({ deviceId: devId });
+                    speak("System Access Granted.");
+                    document.getElementById('auth-screen').style.display='none';
+                    document.getElementById('setup').style.display='flex';
+                } else alert("INVALID LICENSE!");
+            });
+        }
+
+        function startBot() {
+            state.balance = parseFloat(document.getElementById('start-bal').value);
+            state.startBalance = state.balance;
+            state.target = parseFloat(document.getElementById('target-bal').value);
+            state.safety = parseFloat(document.getElementById('stop-loss').value);
+            state.mode = document.getElementById('game-mode').value;
+            state.risk = parseFloat(document.getElementById('risk-mode').value);
+            document.getElementById('setup').style.display='none';
+            document.getElementById('app').style.display='block';
+            state.active = true;
+            speak("AI Activated for " + state.mode);
+            loop(); setInterval(updateTimer, 1000);
+        }
+
+                async function loop() {
+            if (!state.active) return;
+            try {
+                // [STEP 1: API FETCHING WITH SIZE 5]
+                const api = state.mode === "30S" ? "WinGo_30S" : "WinGo_1M";
+                const res = await fetch(`https://draw.ar-lottery01.com/WinGo/${api}/GetHistoryIssuePage.json?size=5&r=${Date.now()}`);
+                const json = await res.json(); 
+                const list = json.data.list;
+                const latest = list[0];
+
+                // [STEP 2: NEW PERIOD CHECK]
+                if (latest.issueNumber !== state.data.lastP) {
+                    
+                    // --- PREVIOUS TRADE SETTLEMENT ---
+                    if (state.data.pending && state.data.pending.issue === latest.issueNumber) {
+                        const actual = (parseInt(latest.number) >= 5 ? "Big" : "Small");
+                        const isWin = state.data.pending.pick === actual;
+                        const change = isWin ? (state.data.pending.amt * 0.96) : -state.data.pending.amt;
+                        
+                        state.balance += change; 
+                        state.bets++;
+
+                        if (isWin) { 
+                            state.wins++; 
+                            state.data.mult = 1; 
+                            launchConfetti(); 
+                            openPopup('VICTORY', '🏆', actual, 'WIN');
+                            speak("Profit Secured. Well done.");
+                        } else { 
+                            state.data.mult *= 2.5; 
+                            openPopup('MARTINGALE', '📈', actual, 'LOSS');
+                            speak("Recovery mode active.");
+                        }
+                        state.data.logs.unshift({ p: latest.issueNumber.slice(-4), amt: state.data.pending.amt.toFixed(0), pick: state.data.pending.pick, res: isWin?'WIN':'LOSS', change: change.toFixed(0) });
+                    }
+
+                    state.data.lastP = latest.issueNumber;
+
+                    // ==========================================
+                    // >>> VIP 5-RESULT PATTERN LOGIC START <<<
+                    // ==========================================
+                    let bigCount = 0;
+                    let smallCount = 0;
+
+                    // Pichle 5 results ko scan karna
+                    for (let i = 0; i < 5; i++) {
+                        if (list[i]) {
+                            let val = parseInt(list[i].number);
+                            if (val >= 5) bigCount++;
+                            else smallCount++;
+                        }
+                    }
+
+                    // Majority Decision: Jo zyada baar aaya wahi next signal
+                    let pred = (bigCount >= smallCount) ? "Big" : "Small";
+                    
+                    // ==========================================
+                    // >>> VIP 5-RESULT PATTERN LOGIC END <<<
+                    // ==========================================
+
+                    // [STEP 3: INVESTMENT & SAFETY CHECK]
+                    let base = Math.floor(state.balance * state.risk); 
+                    if (base < 1) base = 1;
+                    let nextAmt = Math.floor(base * state.data.mult);
+
+                    if (state.balance <= state.safety || state.balance >= (state.startBalance + state.target)) { 
+                        state.active = false; 
+                        showReport(); 
+                        return; 
+                    }
+
+                    // [STEP 4: SET PENDING TRADE]
+                    state.data.pending = { 
+                        issue: (BigInt(latest.issueNumber) + 1n).toString(), 
+                        pick: pred, 
+                        amt: nextAmt 
+                    };
+
+                    // [STEP 5: UI UPDATES]
+                    document.getElementById('pred-text').innerText = pred.toUpperCase();
+                    document.getElementById('pred-text').className = `pred-result ${pred}`;
+                    document.getElementById('next-bet').innerText = nextAmt;
+                    document.getElementById('next-issue').innerText = "PERIOD: " + state.data.pending.issue;
+                    
+                    updateUI(); 
+                    speak("Next signal " + pred);
+                }
+            } catch (e) { console.error("Loop Error:", e); } 
+            
+            // Loop Delay based on Game Mode
+            setTimeout(loop, 2000);
+        }
+
+
+        function updateUI() {
+            document.getElementById('bal-display').innerText = state.balance.toFixed(0);
+            document.getElementById('profit-display').innerText = (state.balance - state.startBalance).toFixed(0);
+            document.getElementById('mult-display').innerText = state.data.mult.toFixed(1) + "x";
+            document.getElementById('bets-display').innerText = state.bets;
+            document.getElementById('wins-display').innerText = state.wins;
+            document.getElementById('safety-display').innerText = state.safety;
+            document.getElementById('history-rows').innerHTML = state.data.logs.slice(0,10).map(l => `<div class="hist-row"><span>#${l.p}</span><span>${l.amt}</span><span style="color:var(--accent-blue)">${l.pick}</span><span style="color:${l.res==='WIN'?'#0f8':'#f45'}">${l.res}</span><span style="color:${parseFloat(l.change)>=0?'#0f8':'#f45'}">${l.change}</span></div>`).join('');
+        }
+
+        function updateTimer() {
+            const sec = new Date().getSeconds(); const rem = state.mode === "30S" ? (30 - (sec % 30)) : (60 - sec);
+            document.getElementById('main-timer').innerText = `00:${rem < 10 ? '0'+rem : rem}`;
+            if(rem <= 5) document.getElementById('main-timer').style.color = 'var(--red)';
+            else document.getElementById('main-timer').style.color = 'var(--accent-green)';
+        }
+
+        function openPopup(t, i, r, s) {
+            const p = document.getElementById('custom-popup');
+            document.getElementById('pop-title').innerText = t;
+            document.getElementById('pop-title').style.color = s === 'WIN' ? 'var(--accent-green)' : 'var(--red)';
+            document.getElementById('pop-icon').innerText = i;
+            document.getElementById('pop-details').innerText = `OUTCOME: ${r}\nSTATUS: ${s}\nAI SYSTEM VERIFIED`;
+            p.style.display = 'block'; setTimeout(() => p.classList.add('active'), 10);
+        }
+
+        function closePopup() { 
+            document.getElementById('custom-popup').classList.remove('active'); 
+            setTimeout(() => { document.getElementById('custom-popup').style.display = 'none'; }, 400);
+        }
+
+        function showReport() {
+            const p = (state.balance - state.startBalance).toFixed(2);
+            document.getElementById('report-content').innerText = `WALLET: Rs ${state.balance.toFixed(2)}\nPROFIT: Rs ${p}\nTRADES: ${state.bets}\nWINS: ${state.wins}\nSTATUS: TERMINATED`;
+            document.getElementById('report-overlay').style.display = 'flex';
+            speak("Session ended. Your net profit is " + p + " rupees.");
+        }
+
+        function closeReport() { document.getElementById('report-overlay').style.display = 'none'; }
+        function copyReport() { navigator.clipboard.writeText(document.getElementById('report-content').innerText); alert("COPIED!"); }
+
+        function launchConfetti() {
+            const c = document.getElementById('confetti-canvas'); const ctx = c.getContext('2d');
+            c.width = window.innerWidth; c.height = window.innerHeight;
+            let p = []; for(let i=0; i<60; i++) p.push({x:Math.random()*c.width, y:-20, r:Math.random()*6+2, color:i%2==0?'#0f8':'#0df', s:Math.random()*3+2});
+            function draw() { ctx.clearRect(0,0,c.width,c.height); p.forEach(i => { ctx.beginPath(); ctx.fillStyle=i.color; ctx.arc(i.x, i.y, i.r, 0, 7); ctx.fill(); i.y+=i.s; }); if(p[0].y < c.height + 50) requestAnimationFrame(draw); } draw();
+        }
+    </script>
+</body>
+</html>
+
